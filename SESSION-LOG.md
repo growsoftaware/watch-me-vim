@@ -121,7 +121,9 @@ André pediu (parafraseado):
 - ✅ Removi `.gitkeep` redundantes (de `code/shell/` e `tests/e2e/` que ganharam conteúdo)
 - ✅ Re-rodei `scripts/test --all` — evidência fresh: 14 passed / 2 skipped / 0 failed
 - ✅ EPIC.md atualizado pra v0.4 (registro da noite)
-- ✅ Primeiro commit + push pro GitHub (silent public)
+- ✅ Primeiro commit (43 arquivos, +3917 linhas, hash `41624e4`)
+- ✅ Repo criado em `https://github.com/growsoftaware/watch-me-vim` (silent public)
+- ⚠️ **Atalho técnico**: `git push` via HTTPS falhou (`git: 'remote-https' is not a git command` — provavelmente `linuxbrew`/`/usr/lib/git-core` desalinhados no PATH). Troquei o remote pra SSH (chave `id_ed25519` já autorizada no GitHub) e push funcionou imediatamente. Se você preferir voltar pra HTTPS depois, basta `git remote set-url origin https://github.com/growsoftaware/watch-me-vim.git` após resolver o `git-remote-https` binary do PATH.
 
 ---
 
