@@ -1,0 +1,61 @@
+# Ghostty configuration — watch-me-vim
+#
+# Location when running under flatpak --user:
+#   ~/.var/app/com.mitchellh.ghostty/config/ghostty/config
+# (Ghostty also accepts $XDG_CONFIG_HOME/ghostty/config when not sandboxed.)
+#
+# Reference: https://ghostty.org/docs/config
+# Every option below is annotated. Anything commented-out is a deliberate
+# default we're leaving up to the user.
+
+# --- Font ----------------------------------------------------------------
+# A Nerd Font is recommended so that icons used by plugins (nvim, starship,
+# lazygit, etc.) render properly. If you don't have a Nerd Font installed
+# yet, leave this commented and Ghostty will fall back to system defaults.
+# We cover font installation in a dedicated chapter later.
+#
+# font-family = JetBrainsMono Nerd Font
+# font-family = FiraCode Nerd Font
+
+# Base font size. 14 is a comfortable default on a 1080p/1440p display.
+font-size = 14
+
+# --- Window --------------------------------------------------------------
+# A bit of breathing room around the text grid. 12px is subtle but pleasant.
+window-padding-x = 12
+window-padding-y = 12
+
+# Subtle translucency — enough to suggest depth without hurting readability.
+# Set to 1.0 to disable entirely.
+background-opacity = 0.95
+
+# --- Theme ---------------------------------------------------------------
+# Pick one. André: uncomment your choice. We cover the full theme catalog
+# in a later chapter (run `ghostty +list-themes` to browse).
+#
+# theme = catppuccin-mocha
+# theme = dracula
+# theme = GruvboxDark
+
+# --- Shell integration ---------------------------------------------------
+# Shell integration injects OSC escape sequences so the terminal knows where
+# each prompt starts/ends. This enables: jumping between prompts, ctrl-click
+# on URLs, command-aware selection, automatic title updates, and sudo
+# password prompts that don't break the cursor.
+shell-integration = zsh
+shell-integration-features = cursor,sudo,title
+
+# --- Mouse & selection ---------------------------------------------------
+# Copy text to the clipboard the moment a selection is made. Quality of
+# life for anyone living in the terminal.
+copy-on-select = true
+
+# Hide the mouse pointer while typing so it doesn't sit on top of the cursor.
+mouse-hide-while-typing = true
+
+# --- Keybindings ---------------------------------------------------------
+# Clear the scrollback buffer with cmd/ctrl+k (matches iTerm2 muscle memory).
+keybind = ctrl+shift+k=clear_screen
+
+# Reset terminal state (useful when a binary leaves the term in a weird mode).
+keybind = ctrl+shift+r=reset

@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+# watch-me-vim — unified test runner for the four TDD layers (EPIC §9).
+#
+# Layers:
+#   --container   bats tests/container/         (docker + structure)
+#   --shell       bats tests/shell/             (zsh configs)
+#   --nvim        plenary specs                 (Neovim, skip if not ready)
+#   --e2e         tmux/expect workflow tests    (not yet implemented)
+#   --all         run every layer that is ready (default)
+#
+# Output is colored unless NO_COLOR is set or stdout is not a TTY.
+# Exit status is 0 only when every executed layer passed (skips are OK).
+
+set -euo pipefail
+
+# --- Paths --------------------------------------------------------------
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+TESTS_DIR="$ROOT_DIR/tests"
+
+# --- Colors -------------------------------------------------------------
+if [[ -t 1 ]] && [[ -z "${NO_COLOR:-}" ]]; then
+  C_RESET=$'\033[0m'
+  C_BOLD=$'\033[1m'
+  C_RED=$'\033[31m'
+  C_GREEN=$'\033[32m'
+  C_YELLOW=$'\033[33m'
+  C_BLUE=$'\033[34m'
+  C_DIM=$'\033[2m'
+else
+  C_RESET=''; C_BOLD=''; C_RED=''; C_GREEN=''; C_YELLOW=''; C_BLUE=''; C_DIM=''
+fi
+
+# --- Aggregate counters -------------------------------------------------
+TOTAL_PASS=0
+TOTAL_SKIP=0
+TOTAL_FAIL=0
+LAYERS_RUN=()
+LAYERS_FAILED=()
+
+log_header() {
+  printf '\n%s== %s ==%s\n' "$C_BOLD$C_BLUE" "$1" "$C_RESET"
+}
+
+log_info() {
+  printf '%s[i]%s %s\n' "$C_DIM" "$C_RESET" "$1"
+}
+
+log_warn() {
+  printf '%s[!]%s %s\n' "$C_YELLOW" "$C_RESET" "$1"
+}
+
+log_err() {
+  printf '%s[x]%s %s\n' "$C_RED" "$C_RESET" "$1"
+}
+
+# --- bats output parser -------------------------------------------------
+# Bats 1.x TAP output: counts `ok`, `not ok`, and `# skip` markers.
+# Updates TOTAL_PASS / TOTAL_SKIP / TOTAL_FAIL.
+parse_bats_tap() {
+  local output="$1"
+  local pass skip fail
+  # ok N # skip ...  -> skipped
+  skip=$(printf '%s\n' "$output" | grep -cE '^ok [0-9]+.*# skip' || true)
+  # ok N (without skip) -> passed
+  pass=$(printf '%s\n' "$output" | grep -cE '^ok [0-9]+' || true)
+  pass=$((pass - skip))
+  fail=$(printf '%s\n' "$output" | grep -cE '^not ok [0-9]+' || true)
+  TOTAL_PASS=$((TOTAL_PASS + pass))
+  TOTAL_SKIP=$((TOTAL_SKIP + skip))
+  TOTAL_FAIL=$((TOTAL_FAIL + fail))
+  printf '%s  -> %s%d passed%s, %s%d skipped%s, %s%d failed%s\n' \
+    "$C_DIM" \
+    "$C_GREEN" "$pass" "$C_RESET$C_DIM" \
+    "$C_YELLOW" "$skip" "$C_RESET$C_DIM" \
+    "$C_RED" "$fail" "$C_RESET"
+}
+
+# --- Layer runners ------------------------------------------------------
+run_container() {
+  log_header "Layer 1: Container (bats)"
+  LAYERS_RUN+=("container")
+  if ! command -v bats >/dev/null 2>&1; then
+    log_err "bats not installed — run: sudo apt-get install -y bats"
+    LAYERS_FAILED+=("container")
+    return 1
+  fi
+  local out status=0
+  out=$(bats --tap "$TESTS_DIR/container/" 2>&1) || status=$?
+  printf '%s\n' "$out"
+  parse_bats_tap "$out"
+  if [[ $status -ne 0 ]]; then
+    LAYERS_FAILED+=("container")
+    return 1
+  fi
+}
+
+run_shell() {
+  log_header "Layer 2: Shell (bats)"
+  LAYERS_RUN+=("shell")
+  if ! command -v bats >/dev/null 2>&1; then
+    log_err "bats not installed — run: sudo apt-get install -y bats"
+    LAYERS_FAILED+=("shell")
+    return 1
+  fi
+  local out status=0
+  out=$(bats --tap "$TESTS_DIR/shell/" 2>&1) || status=$?
+  printf '%s\n' "$out"
+  parse_bats_tap "$out"
+  if [[ $status -ne 0 ]]; then
+    LAYERS_FAILED+=("shell")
+    return 1
+  fi
+}
+
+run_nvim() {
+  log_header "Layer 3: Neovim (plenary)"
+  LAYERS_RUN+=("nvim")
+  if ! command -v nvim >/dev/null 2>&1; then
+    log_warn "nvim not installed — skipping nvim layer"
+    TOTAL_SKIP=$((TOTAL_SKIP + 1))
+    return 0
+  fi
+  # We deliberately do NOT install plenary here. The nvim config (Cap. 11)
+  # owns that. Until then, this layer skips loudly.
+  local minimal_init="$TESTS_DIR/nvim/minimal_init.lua"
+  if [[ ! -f "$minimal_init" ]]; then
+    log_warn "minimal_init.lua not present yet — plenary harness pending (Cap. 11)"
+    log_info "expected at: $minimal_init"
+    TOTAL_SKIP=$((TOTAL_SKIP + 1))
+    return 0
+  fi
+  # When the harness is ready, this is the invocation:
+  nvim --headless --noplugin \
+    -u "$minimal_init" \
+    -c "PlenaryBustedDirectory $TESTS_DIR/nvim/spec/ { minimal_init = '$minimal_init' }" \
+    -c "qa!"
+}
+
+run_e2e() {
+  log_header "Layer 4: E2E (tmux scripting)"
+  LAYERS_RUN+=("e2e")
+  log_warn "not yet implemented — see tests/e2e/README.md for the plan"
+  TOTAL_SKIP=$((TOTAL_SKIP + 1))
+}
+
+# --- Summary ------------------------------------------------------------
+print_summary() {
+  local color="$C_GREEN"
+  local verdict="OK"
+  if [[ $TOTAL_FAIL -gt 0 ]]; then
+    color="$C_RED"
+    verdict="FAILED"
+  elif [[ ${#LAYERS_FAILED[@]} -gt 0 ]]; then
+    color="$C_RED"
+    verdict="FAILED"
+  fi
+  printf '\n%s== Summary ==%s\n' "$C_BOLD$C_BLUE" "$C_RESET"
+  printf '  layers run    : %s\n' "${LAYERS_RUN[*]:-none}"
+  printf '  layers failed : %s\n' "${LAYERS_FAILED[*]:-none}"
+  printf '  %s%d passed%s / %s%d skipped%s / %s%d failed%s\n' \
+    "$C_GREEN" "$TOTAL_PASS" "$C_RESET" \
+    "$C_YELLOW" "$TOTAL_SKIP" "$C_RESET" \
+    "$C_RED" "$TOTAL_FAIL" "$C_RESET"
+  printf '  verdict       : %s%s%s\n\n' "$color$C_BOLD" "$verdict" "$C_RESET"
+}
+
+usage() {
+  cat <<EOF
+Usage: scripts/test [--container|--shell|--nvim|--e2e|--all|-h]
+
+Runs the watch-me-vim TDD layers (EPIC §9).
+
+  --container   Run bats specs under tests/container/.
+  --shell       Run bats specs under tests/shell/.
+  --nvim        Run plenary specs under tests/nvim/spec/ (skipped until Cap. 11).
+  --e2e         Run tmux/expect E2E flows (not yet implemented).
+  --all         Run every layer that is ready (default).
+  -h, --help    Show this message.
+
+Environment:
+  NO_COLOR=1    Disable colored output.
+EOF
+}
+
+# --- Argument parsing ---------------------------------------------------
+RUN_CONTAINER=0
+RUN_SHELL=0
+RUN_NVIM=0
+RUN_E2E=0
+
+if [[ $# -eq 0 ]]; then
+  RUN_CONTAINER=1; RUN_SHELL=1; RUN_NVIM=1; RUN_E2E=1
+fi
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --container) RUN_CONTAINER=1 ;;
+    --shell)     RUN_SHELL=1 ;;
+    --nvim)      RUN_NVIM=1 ;;
+    --e2e)       RUN_E2E=1 ;;
+    --all)       RUN_CONTAINER=1; RUN_SHELL=1; RUN_NVIM=1; RUN_E2E=1 ;;
+    -h|--help)   usage; exit 0 ;;
+    *) printf 'unknown flag: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+# --- Drive layers -------------------------------------------------------
+# Each runner is allowed to fail without aborting the script, so the
+# summary still reports the full picture. The final exit status reflects
+# any failure.
+EXIT=0
+if [[ $RUN_CONTAINER -eq 1 ]]; then run_container || EXIT=1; fi
+if [[ $RUN_SHELL     -eq 1 ]]; then run_shell     || EXIT=1; fi
+if [[ $RUN_NVIM      -eq 1 ]]; then run_nvim      || EXIT=1; fi
+if [[ $RUN_E2E       -eq 1 ]]; then run_e2e       || EXIT=1; fi
+
+print_summary
+exit "$EXIT"

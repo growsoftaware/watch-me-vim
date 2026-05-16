@@ -1,0 +1,45 @@
+# Keep the build context tiny: we only need the Dockerfile and compose file.
+# Everything below is either VCS noise, OS junk, or stuff that lives on the
+# host and gets bind-mounted into the container at run time.
+
+# Version control
+.git
+.gitignore
+.gitattributes
+.github
+
+# Editor / IDE
+.vscode
+.idea
+*.swp
+*.swo
+*.swn
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Dependencies / build artifacts
+node_modules
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.venv
+venv
+dist
+build
+target
+
+# Local secrets — bind-mounted instead, never baked in.
+.env
+.env.*
+!.env.example
+
+# Build log produced by the autonomous build run.
+BUILD-LOG.md

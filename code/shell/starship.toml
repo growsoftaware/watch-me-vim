@@ -1,0 +1,136 @@
+# =============================================================================
+# starship.toml — prompt config for watch-me-vim
+# -----------------------------------------------------------------------------
+# Goals:
+#   - Show only information that's actually useful: cwd, git, active runtime,
+#     command duration (when slow), and a clear exit-status indicator.
+#   - No nerd-font required. With a nerd font, the unicode glyphs look nicer;
+#     without one, the prompt still renders cleanly.
+#   - Use named colors only — no hard-coded hex. Lets the terminal theme
+#     (and any future light/dark switch) drive the palette.
+# =============================================================================
+
+# Two-line layout: information line, then a clean prompt line.
+# Trailing $character keeps the cursor on its own line for readability.
+format = """
+$directory\
+$git_branch\
+$git_status\
+$python\
+$nodejs\
+$golang\
+$rust\
+$cmd_duration\
+$line_break\
+$status\
+$character\
+"""
+
+# Make starship wait at most 500 ms for slow modules (e.g. git status on
+# a huge repo) — beyond that, skip rather than hang the prompt.
+command_timeout = 500
+
+# Disable the default newline before the prompt; we manage spacing ourselves.
+add_newline = true
+
+# -----------------------------------------------------------------------------
+# Prompt character — the part you actually type next to
+# -----------------------------------------------------------------------------
+# `❯` is the standard starship glyph. If a terminal can't render it, replace
+# with the ASCII fallback `>` (uncomment the alternative below).
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol   = "[❯](bold red)"
+vimcmd_symbol  = "[❮](bold green)"
+# ASCII fallback (uncomment if your terminal lacks unicode rendering):
+# success_symbol = "[>](bold green)"
+# error_symbol   = "[>](bold red)"
+
+# -----------------------------------------------------------------------------
+# Directory — truncated, with a sensible substitution for $HOME
+# -----------------------------------------------------------------------------
+[directory]
+style                = "bold cyan"
+truncation_length    = 3        # keep last 3 path components
+truncate_to_repo     = true     # inside a git repo, root-relative path
+truncation_symbol    = "…/"
+read_only            = " RO"
+home_symbol          = "~"
+
+# -----------------------------------------------------------------------------
+# Git — branch name + concise dirty-state summary
+# -----------------------------------------------------------------------------
+[git_branch]
+symbol = " "                   # nerd-font glyph; falls back to a square
+style  = "purple"
+format = "on [$symbol$branch]($style) "
+
+[git_status]
+style              = "yellow"
+format             = "[$all_status$ahead_behind]($style) "
+conflicted         = "="
+ahead              = "⇡${count}"
+behind             = "⇣${count}"
+diverged           = "⇕⇡${ahead_count}⇣${behind_count}"
+up_to_date         = ""
+untracked          = "?"
+stashed            = "$"
+modified           = "!"
+staged             = "+"
+renamed            = "»"
+deleted            = "✘"
+
+# -----------------------------------------------------------------------------
+# Runtimes — only show when actually relevant to the current directory
+# -----------------------------------------------------------------------------
+# Python: show only when a venv is active OR project files indicate Python.
+[python]
+symbol            = " "
+style             = "yellow"
+format            = 'via [${symbol}${pyenv_prefix}(${version} )(\($virtualenv\) )]($style)'
+detect_extensions = ["py"]
+detect_files      = ["pyproject.toml", "requirements.txt", ".python-version", "Pipfile"]
+detect_folders    = [".venv", "venv"]
+
+# Node: show only when a Node project is present in cwd or ancestors.
+[nodejs]
+symbol            = " "
+style             = "green"
+format            = "via [${symbol}(${version} )]($style)"
+detect_extensions = ["js", "mjs", "cjs", "ts", "tsx", "jsx"]
+detect_files      = ["package.json", ".nvmrc", ".node-version"]
+
+# Go: show only inside Go projects.
+[golang]
+symbol            = " "
+style             = "cyan"
+format            = "via [${symbol}(${version} )]($style)"
+detect_extensions = ["go"]
+detect_files      = ["go.mod", "go.sum", "go.work"]
+
+# Rust: show only inside Cargo projects.
+[rust]
+symbol            = " "
+style             = "red"
+format            = "via [${symbol}(${version} )]($style)"
+detect_extensions = ["rs"]
+detect_files      = ["Cargo.toml"]
+
+# -----------------------------------------------------------------------------
+# Command duration — surface slow commands (anything > 2s)
+# -----------------------------------------------------------------------------
+[cmd_duration]
+min_time = 2_000          # milliseconds
+style    = "bold yellow"
+format   = "took [$duration]($style) "
+
+# -----------------------------------------------------------------------------
+# Exit status — only render when the last command failed
+# -----------------------------------------------------------------------------
+[status]
+disabled               = false
+style                  = "bold red"
+symbol                 = "✖ "
+format                 = "[$symbol$status]($style) "
+map_symbol             = true
+recognize_signal_code  = true
