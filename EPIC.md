@@ -583,3 +583,13 @@ Tem alternativas mais simples e idiomáticas em script bash/zsh ou plugins como 
 
 ### C.6 Não vamos com vim (8.x), só Neovim
 Ecossistema de plugins modernos é predominantemente Lua/Neovim. Manter vim seria duplicar trabalho sem ganho.
+
+### C.7 Não vamos com flatpak pro Ghostty (apesar de ter sido a 1ª escolha)
+
+**Considerado em v0.3.** A intuição era `flatpak --user` (não-destrutivo, sem sudo, isolado). O Agent C tentou na noite autônoma e falhou: o app-id `com.mitchellh.ghostty` (e 6 variantes testadas) **não está publicado no Flathub** em 2026-05.
+
+**Substituído por**: `snap install ghostty --classic`, publisher Canonical (Ken VanDine, verified), license MIT idêntica ao upstream, contact apontando pro repositório oficial. Documentado em `code/ghostty/INSTALL-LOG.md` (histórico cronológico das duas tentativas).
+
+**Por que não build-from-source com Zig**: alto custo de manutenção; o snap é, na prática, build-from-source automatizado por terceiro confiável. Fica como capítulo opcional.
+
+**Reabrir essa decisão se**: o pacote aparecer no Flathub e a gente quiser confinamento mais estrito; ou se o snap mudar de mantenedor pra alguém menos confiável.

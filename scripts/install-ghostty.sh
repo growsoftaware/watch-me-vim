@@ -1,64 +1,73 @@
 #!/usr/bin/env bash
-# install-ghostty.sh — install Ghostty terminal via flatpak (user scope)
+# install-ghostty.sh — install Ghostty terminal on Linux
 #
-# Why flatpak --user:
-#   - No sudo required (user-scoped install lives under ~/.local/share/flatpak)
-#   - Sandboxed, easy to remove, easy to update
-#   - Avoids building from source with Zig for the first iteration
+# Strategy: snap as primary, with reasoning documented inline.
 #
-# This script is idempotent: re-running it updates an existing install instead
-# of failing.
+# Why snap (and not flatpak):
+#   - Flathub has no Ghostty package as of 2026-05 (verified empirically;
+#     see code/ghostty/INSTALL-LOG.md for the failed flatpak attempt).
+#   - The official Linux distribution path documented by upstream is
+#     build-from-source via Zig, which has steep dependency surface.
+#   - There IS a verified Canonical-published snap by Ken VanDine
+#     (https://snapcraft.io/ghostty), license MIT (same as upstream),
+#     contact pointing at ghostty-org/ghostty discussions, with active
+#     edge channel that follows upstream main. This is the pragmatic
+#     middle ground: not build-from-source pain, not unofficial mirror.
+#
+# Why classic confinement:
+#   - Terminal emulators need access to user files, /usr, /etc, /dev/pts,
+#     fonts, keyring, etc. Strict confinement would break the use case.
+#
+# This script is idempotent: re-running it refreshes an existing install
+# instead of failing. Requires sudo (snap install is system-wide).
 
 set -euo pipefail
 
-APP_ID="com.mitchellh.ghostty"
-REMOTE_NAME="flathub"
-REMOTE_URL="https://flathub.org/repo/flathub.flatpakrepo"
+SNAP_NAME="ghostty"
+CHANNEL="${GHOSTTY_CHANNEL:-stable}"
 
 log()  { printf '[install-ghostty] %s\n' "$*"; }
 fail() { printf '[install-ghostty] ERROR: %s\n' "$*" >&2; exit 1; }
 
-# 1. Pre-flight: flatpak must be available on PATH.
-if ! command -v flatpak >/dev/null 2>&1; then
-    fail "flatpak is not installed. Install it first: sudo apt install flatpak"
+# 1. Pre-flight: snap must be available.
+if ! command -v snap >/dev/null 2>&1; then
+    fail "snap is not installed. On Ubuntu/Pop!_OS run: sudo apt install snapd"
 fi
-log "flatpak found: $(flatpak --version)"
+log "snap found: $(snap version | head -1)"
 
-# 2. Ensure the flathub remote exists at the --user scope.
-#    There is also a system-scoped flathub on this machine; we explicitly
-#    pin to --user to avoid ambiguity and to keep the install non-destructive.
-log "Ensuring flathub remote exists at --user scope..."
-flatpak remote-add --user --if-not-exists "$REMOTE_NAME" "$REMOTE_URL"
+# 2. Pre-flight: sudo must be usable (snap install is system-wide).
+if ! sudo -n true 2>/dev/null; then
+    log "Note: sudo will prompt for password (snap install needs root)."
+fi
 
-# 3. Install or update Ghostty.
-if flatpak --user info "$APP_ID" >/dev/null 2>&1; then
-    log "$APP_ID already installed at --user scope. Updating..."
-    flatpak update --user --assumeyes "$APP_ID"
+# 3. Install (or refresh if already installed).
+if snap list ghostty >/dev/null 2>&1; then
+    log "$SNAP_NAME already installed. Refreshing..."
+    sudo snap refresh "$SNAP_NAME" --channel="$CHANNEL" --classic
 else
-    log "Installing $APP_ID from $REMOTE_NAME (--user)..."
-    flatpak install --user --assumeyes "$REMOTE_NAME" "$APP_ID"
+    log "Installing $SNAP_NAME (channel=$CHANNEL, classic confinement)..."
+    sudo snap install "$SNAP_NAME" --channel="$CHANNEL" --classic
 fi
 
-# 4. Smoke-test: try a few invocation forms. Ghostty's CLI surface has
-#    changed across versions, so we try the most common ones and accept
-#    the first that exits 0.
-log "Smoke-testing the installed app..."
-SMOKE_OK=0
-for args in "--version" "+version" "--help"; do
-    # shellcheck disable=SC2086
-    if flatpak run "$APP_ID" $args >/dev/null 2>&1; then
-        log "Smoke test passed with: flatpak run $APP_ID $args"
-        SMOKE_OK=1
-        break
-    fi
-done
-if [ "$SMOKE_OK" -eq 0 ]; then
-    log "WARNING: no known CLI flag returned 0. The GUI binary may still work."
+# 4. Smoke-test.
+log "Smoke-testing..."
+if ! command -v ghostty >/dev/null 2>&1; then
+    fail "ghostty binary not on PATH after install. Expected /snap/bin/ghostty."
 fi
+log "ghostty path: $(command -v ghostty)"
+log "ghostty version: $(ghostty --version | head -1)"
 
 # 5. Final report.
-log "Done. To launch Ghostty from a terminal, run:"
-log "    flatpak run $APP_ID"
 log ""
-log "Suggested alias for your shell rc (e.g. ~/.zshrc):"
-log "    alias ghostty=\"flatpak run $APP_ID\""
+log "Done. To launch Ghostty:"
+log "    ghostty                  # opens a new window"
+log ""
+log "Config file location (will be created on first run if missing):"
+log "    ~/.config/ghostty/config"
+log ""
+log "Repository config to symlink (recommended):"
+log "    mkdir -p ~/.config/ghostty"
+log "    ln -sf \"\$(pwd)/code/ghostty/config\" ~/.config/ghostty/config"
+log ""
+log "To use the 'edge' channel (newer, less tested):"
+log "    GHOSTTY_CHANNEL=edge bash scripts/install-ghostty.sh"

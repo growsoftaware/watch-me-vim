@@ -6,16 +6,16 @@ date: 2026-05-16
 status: draft
 summary: >
   Por que escolhemos Ghostty entre os terminais GPU-acelerados de 2026,
-  como instalar via flatpak --user de forma não-destrutiva, primeira
+  a saga real de instalação (Flathub falhou, snap salvou), primeira
   config minimalista, e o que significa "shell integration" — a parte
   que mais melhora a vida no terminal sem ninguém perceber.
-tags: [ghostty, terminal, flatpak, shell-integration, fundacoes]
+tags: [ghostty, terminal, snap, flatpak, shell-integration, fundacoes]
 ---
 
 ## TL;DR
 
 - Ghostty é o terminal nativo, GPU-acelerado, escrito em Zig por Mitchell Hashimoto.
-- Instalamos via `flatpak --user`, sem sudo, isolado, atualizável.
+- Em Linux, o caminho de instalação acabou sendo **snap** (pacote oficial mantido por Ken VanDine / Canonical), depois que o Flathub se mostrou vazio na primeira tentativa.
 - Config inicial tem fonte, padding, opacidade sutil, *shell integration* pra zsh.
 
 ---
@@ -45,58 +45,96 @@ Não existe terminal "melhor" em abstrato — existe o que casa com o ambiente. 
 
 Conclusão: **Ghostty** pro watch-me-vim.
 
-## Por que `flatpak --user` (e não build-from-source com Zig)
+## A saga real da instalação em Linux
 
-A página oficial do Ghostty oferece duas rotas em Linux: pacote pré-compilado (Flatpak / AppImage / pacotes de distro) ou build-from-source com Zig. A gente vai com flatpak `--user` por três motivos:
+O capítulo poderia ter sido escrito de um jeito limpo, do tipo "rode este comando e pronto". Mas o que aconteceu na primeira tentativa foi instrutivo demais pra esconder — então a gente conta a história.
 
-1. **Simplicidade**. `flatpak install --user --assumeyes flathub com.mitchellh.ghostty` instala e acabou. Build-from-source exige instalar Zig na versão exata, dependências de sistema, configurar prefixo. Faz sentido num capítulo sobre Zig — não num capítulo cuja tese é "agora a gente tem terminal".
-2. **Atualização automática**. `flatpak update --user` mantém a versão fresca. Em build-from-source, atualizar é re-clonar, re-compilar, re-instalar.
-3. **Não-destrutivo**. `--user` escreve sob `~/.local/share/flatpak`, não toca em `/usr`, não pede `sudo`. Se a gente quiser remover, é uma linha. Se quiser testar uma versão Beta em paralelo, também é uma linha.
+### Tentativa 1: flatpak (não funcionou)
 
-O preço: o app roda em sandbox flatpak, com restrições de filesystem que vão precisar de ajuste pontual (`flatpak override --user` em alguns casos). Vale a pena pelo isolamento — e a gente cobre os overrides quando aparecem.
+A intuição inicial era usar `flatpak --user`, pelos motivos clássicos:
+
+1. **Não-destrutivo**. `--user` escreve sob `~/.local/share/flatpak`, não toca em `/usr`, não pede `sudo`.
+2. **Simplicidade**. Comando único.
+3. **Atualização automática**. `flatpak update --user` resolve.
+
+O script `scripts/install-ghostty.sh` foi escrito assumindo esse caminho. Quando executamos pela primeira vez, em 2026-05-16:
+
+```
+[install-ghostty] flatpak found: Flatpak 1.14.6
+[install-ghostty] Ensuring flathub remote exists at --user scope...
+[install-ghostty] Installing com.mitchellh.ghostty from flathub (--user)...
+error: Nothing matches com.mitchellh.ghostty in remote flathub
+```
+
+Tentamos sete variações de app-id (`com.mitchellh.ghostty`, `org.mitchellh.ghostty`, `dev.mitchellh.ghostty`, `ghostty.terminal`, …) — nenhuma encontrada no Flathub. Log completo em `code/ghostty/INSTALL-LOG.md`. Diagnóstico provável: o pacote nunca foi publicado lá ou foi removido. A intuição estava errada e o livro registra isso.
+
+### Tentativa 2: snap (funcionou)
+
+Continuando a busca: `snap find ghostty` retornou um pacote ativo:
+
+```
+Name     Version  Publisher       Notes    Summary
+ghostty  v1.3.1   ken-vandine*    classic  A terminal emulator
+```
+
+Sinais de confiança:
+
+- **Publisher verificado** (`*` ao lado do nome): Ken VanDine é VP Engineering na Canonical, mantém dezenas de snaps de longa data.
+- **License: MIT**, idêntica à do projeto upstream Ghostty.
+- **Contact**: aponta pra `https://github.com/ghostty-org/ghostty/discussions` — o canal oficial do próprio projeto. Sinal forte de que upstream conhece (e tolera/endossa) o snap.
+- **Atividade**: stable em v1.3.1 (2026-03-15) e edge em v1.3.2 com 805 builds. Não é abandonware.
+- **Confinamento `classic`**: necessário pra terminal (precisa de `/dev/pts`, fontes do sistema, keyring). Não é falha de empacotamento — é a única forma sensata.
+
+### Por que não build-from-source com Zig
+
+A página oficial do Ghostty documenta build-from-source como a rota canônica em Linux. A gente não foi nessa rota por dois motivos:
+
+1. **Custo de manutenção**. Instalar Zig na versão certa, manter deps de sistema (`libgtk-4-dev`, `libadwaita-1-dev`, etc), recompilar a cada atualização. Justo num capítulo sobre Zig — não num cuja tese é "agora a gente tem terminal".
+2. **O snap é, na prática, build-from-source automatizado por terceiro confiável**. Canonical roda esse pipeline pra gente e entrega o binário.
+
+Build-from-source fica como capítulo opcional caso o snap caia ou o André queira hackear o próprio Ghostty.
 
 ## Passo-a-passo de instalação
 
-O repo tem o script pronto em `scripts/install-ghostty.sh`. Ele faz exatamente quatro coisas:
+O script `scripts/install-ghostty.sh` fica simples:
 
-1. Verifica se `flatpak` existe na máquina.
-2. Garante que o remote `flathub` está adicionado no escopo `--user` (esta máquina já tinha o remote no `--system`; adicionar no `--user` evita ambiguidade na hora do install).
-3. Instala (ou atualiza, se já existir) `com.mitchellh.ghostty` em `--user`.
-4. Roda um *smoke-test* tentando algumas variações de flag (`--version`, `+version`, `--help`) — Ghostty mudou a superfície de CLI ao longo das versões, então a gente aceita qualquer uma que retorne 0.
+1. Verifica se `snap` existe.
+2. Verifica se `sudo` funciona (snap é system-wide).
+3. Roda `sudo snap install ghostty --classic` (ou `snap refresh` se já instalado — idempotente).
+4. *Smoke-test*: confirma que `ghostty` está no PATH e que `ghostty --version` retorna 0.
 
 Executando:
 
 ```bash
 $ bash scripts/install-ghostty.sh
-[install-ghostty] flatpak found: Flatpak 1.14.6
-[install-ghostty] Ensuring flathub remote exists at --user scope...
-[install-ghostty] Installing com.mitchellh.ghostty from flathub (--user)...
-...
+[install-ghostty] snap found: snap          2.75.2
+[install-ghostty] Installing ghostty (channel=stable, classic confinement)...
+ghostty v1.3.1 from Ken VanDine* installed
+[install-ghostty] Smoke-testing...
+[install-ghostty] ghostty path: /snap/bin/ghostty
+[install-ghostty] ghostty version: Ghostty 1.3.1
 ```
 
-> **Nota da primeira execução real:** na primeira tentativa, em 2026-05-16, o app `com.mitchellh.ghostty` não estava disponível no Flathub (`error: Nothing matches com.mitchellh.ghostty in remote flathub`). O log completo está em `code/ghostty/INSTALL-LOG.md`. Esse é o tipo de fricção que o livro **não esconde**: o terminal de referência que a gente quer usar não estava onde a documentação dizia que estaria. As opções nesse caso são esperar publicação oficial, usar tarball do GitHub releases, ou compilar do source. Esse desvio vira capítulo separado quando o André escolher a rota.
-
-Quando o install funciona, dá pra rodar o terminal com:
+Pra usar o canal `edge` (mais novo, menos testado):
 
 ```bash
-flatpak run com.mitchellh.ghostty
+GHOSTTY_CHANNEL=edge bash scripts/install-ghostty.sh
 ```
 
-E sugerimos um alias pro `.zshrc` (que a gente vai escrever no próximo capítulo) pra encurtar:
-
-```zsh
-alias ghostty="flatpak run com.mitchellh.ghostty"
-```
+Daí em diante, `ghostty` na linha de comando abre uma janela nova. Sem alias, sem `flatpak run`.
 
 ## Primeira config
 
-Ghostty procura config em `$XDG_CONFIG_HOME/ghostty/config` quando rodado de forma nativa. Sob `flatpak --user`, o caminho efetivo é:
+Ghostty procura config em `$XDG_CONFIG_HOME/ghostty/config` — em geral `~/.config/ghostty/config`. Sob snap em modo `classic`, o caminho é o XDG padrão (snaps classic não isolam o home), o que é uma das razões pragmáticas pra preferir `classic` aqui.
 
-```
-~/.var/app/com.mitchellh.ghostty/config/ghostty/config
+A config que mantemos versionada está em `code/ghostty/config` do repo. A recomendação é fazer um symlink, pra editar a config no repo e ver o efeito ao vivo:
+
+```bash
+mkdir -p ~/.config/ghostty
+ln -sf "$(pwd)/code/ghostty/config" ~/.config/ghostty/config
 ```
 
-A config que entra no repo está em `code/ghostty/config`. Versão resumida:
+Versão resumida da config:
 
 ```ini
 # font-family = JetBrainsMono Nerd Font    # opcional — ver capítulo de fontes

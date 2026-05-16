@@ -6,40 +6,17 @@ Leia o `SESSION-LOG.md` primeiro pra entender o que aconteceu durante a noite. A
 
 ---
 
-## 1. 🔴 Bloqueador: Ghostty não instalou
+## 1. ✅ Ghostty instalado (resolvido em 2026-05-17 de manhã)
 
-**O que aconteceu**: o app `com.mitchellh.ghostty` não foi encontrado no remote `flathub` durante a noite. Detalhes completos em `code/ghostty/INSTALL-LOG.md`.
+**O que aconteceu na noite**: flatpak falhou (Flathub não publica Ghostty).
+**O que fizemos depois**: descobrimos snap oficial (`ken-vandine*`, verified Canonical, license MIT, contact aponta pra ghostty-org), instalamos com `sudo snap install ghostty --classic`. Versão: **Ghostty 1.3.1**, binário em `/snap/bin/ghostty`, exit 0.
 
-**Opções pra você decidir**:
+Histórico cronológico em `code/ghostty/INSTALL-LOG.md`. Capítulo 4 reescrito pra contar a saga real (Flathub → snap) em vez de fingir que sempre foi snap. `scripts/install-ghostty.sh` é o novo (snap, idempotente).
 
-### Opção A — Verificar se o app-id mudou
-```bash
-flatpak --user search ghostty
-flatpak --user remote-info flathub com.mitchellh.ghostty
-# Se aparecer com outro ID (ex: dev.mitchellh.ghostty), edite:
-#   scripts/install-ghostty.sh
-#   book/pt-BR/04-ghostty.md
-```
-
-### Opção B — Tarball oficial do GitHub Releases
-Verifique em https://github.com/ghostty-org/ghostty/releases (provavelmente não tem binary release; Mitchell distribui via build-from-source pra Linux).
-
-### Opção C — Build from source com Zig (caminho oficial Linux)
-```bash
-# Site oficial: https://ghostty.org/docs/install/build
-# Resumo:
-sudo apt-get install -y libgtk-4-dev libadwaita-1-dev git
-curl -fsSL https://ziglang.org/builds/zig-linux-x86_64-0.13.0.tar.xz | tar -xJ
-# ...continua conforme docs oficiais (atualizadas)
-```
-Documente a versão do Zig usada — se for opção escolhida, vira capítulo 4.5 ou substitui o atual 04-ghostty.md.
-
-### Opção D — Snap (não testei, talvez exista)
-```bash
-snap find ghostty
-```
-
-**Atalho**: se você quiser pular Ghostty por hoje e testar o resto do ambiente com Alacritty/Kitty/o terminal default do Pop!_OS, dá pra adiar e voltar.
+**O que ainda falta de você**:
+- 👁️ Abrir o Ghostty pelo menos uma vez visualmente (`ghostty` na linha de comando) — só você consegue validar que a janela renderiza bem, fonte está OK, etc.
+- (opcional) Linkar a config do repo: `mkdir -p ~/.config/ghostty && ln -sf $(pwd)/code/ghostty/config ~/.config/ghostty/config`
+- (opcional) Escolher um tema com `ghostty +list-themes` e descomentar a linha `theme = ...` em `code/ghostty/config`.
 
 ---
 

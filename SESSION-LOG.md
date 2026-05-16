@@ -39,8 +39,8 @@ André pediu (parafraseado):
 
 ### DA-2: Ghostty install via `flatpak --user` (e o que aconteceu)
 - **Razão original**: não exige `sudo`, isolado por usuário, atualizações automáticas.
-- **O que aconteceu**: ❌ **Ghostty não está disponível no Flathub** (nenhum dos remotes encontra `com.mitchellh.ghostty`). Documentado em `code/ghostty/INSTALL-LOG.md`. Não tentei resolver.
-- **Próximo**: ver `MORNING-TODO.md` — provavelmente requer build-from-source com Zig ou outro canal de distribuição.
+- **O que aconteceu na noite**: ❌ **Ghostty não está disponível no Flathub** (nenhum dos remotes encontra `com.mitchellh.ghostty`). Documentado em `code/ghostty/INSTALL-LOG.md`. Agent C não tentou resolver autonomamente — comportamento certo.
+- **Resolução de manhã (2026-05-17)**: ✅ Após o André acordar e pedir "dá um jeito de instalar o ghostty, dá seus pulos", varremos canais alternativos em paralelo. Snap tinha `ghostty v1.3.1` por `ken-vandine*` (publisher verificado Canonical, license MIT, contact = repositório oficial). Instalamos com `sudo snap install ghostty --classic`. Funcionou. `scripts/install-ghostty.sh` reescrito pra snap (idempotente, com flag `GHOSTTY_CHANNEL` pra edge). Capítulo 4 reescrito com a saga real. Log cronológico em `code/ghostty/INSTALL-LOG.md`.
 
 ### DA-3: NÃO instalei Ollama nem modelos open-weight
 - **Razão**: script oficial do Ollama exige `sudo` (binary em `/usr/local/bin`) e modelos pesam GB. Faz mais sentido o André validar visualmente o setup primeiro e escolher o(s) modelo(s).
@@ -139,12 +139,13 @@ André pediu (parafraseado):
 | Capítulos | 5 capítulos × ~1450 palavras médias, frontmatter válido |
 | Licenças | MIT + CC-BY-SA-4.0 escritas com escopo |
 | EPIC | v0.4 sincronizada com estado real |
+| Ghostty (instalação) | `ghostty --version` → `Ghostty 1.3.1`, binário em `/snap/bin/ghostty`, script idempotente verificado |
 
 ## O que NÃO está provado
 
 | Componente | Por quê |
 |---|---|
-| Ghostty | Não instalou (Flathub vazio) — `MORNING-TODO.md` §1 |
+| Ghostty (launch visual) | Snap instalado (`ghostty 1.3.1`), binário OK; abrir janela ainda depende do André validar visualmente |
 | Container rodando | Só fiz `build`, não `up`. André faz manualmente |
 | Ollama + modelos locais | Não instalei (precisa sudo + GB de download) |
 | LSPs / Neovim configurado | Capítulo 11+ ainda não tocado |
